@@ -1,0 +1,70 @@
+{
+  "name": "@miorin/dsh-http-bridge",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "description": "Isomorphic Host connection.fetch route helpers, chunk-safe SSE streams, and Client __DSH_TRANSPORT__ HTTP bridge for DeepSeek Harness plugins.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "http",
+    "sse",
+    "fetch",
+    "rpc"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "default": "./dist/host.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "default": "./dist/sse.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "README.zh.md",
+    "DESIGN.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mts",
+    "prepare": "npm run build 1>&2",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test test/*.test.mts",
+    "test": "npm run build && npm run test:unit",
+    "check": "npm run build && npm run typecheck && npm run test:unit && node scripts/build.mts --check"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.7.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-http-bridge.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-http-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-http-bridge/issues"
+  }
+}
