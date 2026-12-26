@@ -368,6 +368,17 @@ test('client transport prefers __DSH_TRANSPORT__.fetch, falls back lazily, and n
 
   assert.equal(buildBridgeUrl('/api/a?x=1', { y: 2, skip: undefined, nil: null }), '/api/a?x=1&y=2')
   assert.equal(buildBridgeUrl('/api/a#hash', { k: 'v' }), '/api/a?k=v#hash')
+  assert.equal(buildBridgeUrl(new URL('http://localhost/api/a'), { q: '1' }), 'http://localhost/api/a?q=1')
+
+  const urlCalls: Array<{ input: string; mode: RequestMode | undefined }> = []
+  await postJson(new URL('http://localhost/api/demo'), { x: 1 }, {
+    mode: 'same-origin',
+    fetch: async (input, init) => {
+      urlCalls.push({ input, mode: init?.mode })
+      return jsonResponse({ ok: true })
+    },
+  })
+  assert.deepEqual(urlCalls, [{ input: 'http://localhost/api/demo', mode: 'same-origin' }])
 
   const data = await getJson<{ ok: boolean; via: string }>('/api/demo', { globalObject: fakeGlobal })
   assert.deepEqual(data, { ok: true, via: 'carrier' })

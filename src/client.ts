@@ -57,6 +57,9 @@ export function isHttpBridgeError(value: unknown): value is HttpBridgeError {
   return value instanceof HttpBridgeError
 }
 
+/** Input path or URL accepted by Client bridge helpers. */
+export type BridgePathInput = string | URL
+
 /** Query parameter dictionary accepted by `buildBridgeUrl` and request helpers. */
 export type QueryParams = Readonly<Record<string, string | number | boolean | null | undefined>>
 
@@ -69,6 +72,7 @@ export interface ClientRequestOptions {
   readonly json?: unknown
   readonly signal?: AbortSignal
   readonly keepalive?: boolean
+  readonly mode?: RequestMode
   readonly cache?: RequestCache
   readonly credentials?: RequestCredentials
   readonly fetch?: TransportFetch
@@ -221,17 +225,18 @@ export function createLazyTransportFetch(
 }
 
 /** Append defined query entries to `path` without discarding an existing query string. */
-export function buildBridgeUrl(path: string, query?: QueryParams): string {
-  if (query === undefined) return path
+export function buildBridgeUrl(path: BridgePathInput, query?: QueryParams): string {
+  const rawPath = typeof path === 'string' ? path : path.href
+  if (query === undefined) return rawPath
   const entries = Object.entries(query).filter(
     (entry): entry is [string, string | number | boolean] =>
       entry[1] !== undefined && entry[1] !== null,
   )
-  if (entries.length === 0) return path
+  if (entries.length === 0) return rawPath
 
-  const hashIndex = path.indexOf('#')
-  const withoutHash = hashIndex === -1 ? path : path.slice(0, hashIndex)
-  const hash = hashIndex === -1 ? '' : path.slice(hashIndex)
+  const hashIndex = rawPath.indexOf('#')
+  const withoutHash = hashIndex === -1 ? rawPath : rawPath.slice(0, hashIndex)
+  const hash = hashIndex === -1 ? '' : rawPath.slice(hashIndex)
   const queryIndex = withoutHash.indexOf('?')
   const basePath = queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)
   const params = new URLSearchParams(queryIndex === -1 ? '' : withoutHash.slice(queryIndex + 1))
@@ -245,7 +250,7 @@ export function buildBridgeUrl(path: string, query?: QueryParams): string {
 
 /** Execute one request over the resolved DSH transport with normalized error kinds. */
 export async function fetchBridge(
-  path: string,
+  path: BridgePathInput,
   options: ClientRequestOptions = {},
 ): Promise<Response> {
   if (options.signal?.aborted) {
@@ -270,6 +275,7 @@ export async function fetchBridge(
       ...(body === undefined ? {} : { body }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
       ...(options.keepalive === undefined ? {} : { keepalive: options.keepalive }),
+      ...(options.mode === undefined ? {} : { mode: options.mode }),
     })
   } catch (error) {
     if (isAbortFailure(error, options.signal)) {
@@ -318,7 +324,7 @@ async function readJsonSafely(
  * contains non-empty invalid JSON.
  */
 export async function requestJsonResult(
-  path: string,
+  path: BridgePathInput,
   options: ClientJsonRequestOptions = {},
 ): Promise<JsonRequestResult> {
   const response = await fetchBridge(path, options)
@@ -341,7 +347,7 @@ export async function requestJsonResult(
  * and optionally validating or parsing the decoded body.
  */
 export async function requestJson<T = unknown>(
-  path: string,
+  path: BridgePathInput,
   options: ClientTypedJsonOptions<T> = {},
 ): Promise<T> {
   const result = await requestJsonResult(path, options)
@@ -376,7 +382,7 @@ export async function requestJson<T = unknown>(
 
 /** Send a `GET` request expecting a JSON payload. */
 export function getJson<T = unknown>(
-  path: string,
+  path: BridgePathInput,
   options: Omit<ClientTypedJsonOptions<T>, 'method' | 'json' | 'body'> = {},
 ): Promise<T> {
   return requestJson<T>(path, { ...options, method: 'GET' })
@@ -384,7 +390,7 @@ export function getJson<T = unknown>(
 
 /** Send a `POST` request with a JSON body expecting a JSON payload. */
 export function postJson<T = unknown>(
-  path: string,
+  path: BridgePathInput,
   body: unknown,
   options: Omit<ClientTypedJsonOptions<T>, 'method' | 'json' | 'body'> = {},
 ): Promise<T> {
@@ -392,7 +398,7 @@ export function postJson<T = unknown>(
 }
 
 /** Open a one-shot SSE stream via `fetchBridge` and consume it with `readSseStream`. */
-export async function streamSse(path: string, options: StreamSseOptions): Promise<void> {
+export async function streamSse(path: BridgePathInput, options: StreamSseOptions): Promise<void> {
   const hasJson = Object.prototype.hasOwnProperty.call(options, 'json') && options.json !== undefined
   const headers = mergeRequestHeaders(
     {
@@ -452,7 +458,7 @@ function defaultShouldReconnect(error: HttpBridgeError): boolean {
  * `ReadableStream` (no `EventSource` dependency), with `Last-Event-ID` resume,
  * exponential backoff, server `retry:` support, and immediate `reconnectNow()`.
  */
-export function subscribeSse(path: string, options: SubscribeSseOptions): SseSubscription {
+export function subscribeSse(path: BridgePathInput, options: SubscribeSseOptions): SseSubscription {
   const initialDelayMs = options.initialDelayMs ?? 500
   const maxDelayMs = options.maxDelayMs ?? 15_000
   const factor = options.factor ?? 2
